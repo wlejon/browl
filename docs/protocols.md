@@ -66,6 +66,8 @@ the `ext-session-lock-v1` protocol contract for crashed lockers.
 | `keymap.h` | `Keymap`: the seat's xkb keymap, thread-safe keysym and modifier queries |
 | `output.h`, `seat.h` | `Output`, `Seat`: compositor snapshots; seat input (pointer, keyboard, touch, text input), cursors, selections, drag and drop |
 | `events.h`, `event_queue.h` | Snapshot types, `ShellEvent` variant, `EventQueue` |
+| `types.h` | Shared geometry, anchor/layer/edge enums, and capability/result types |
+| `api.h` | Bronze JavaScript API registration entry point (`browl_api`, Linux only) |
 | `browl.h` | Master umbrella header |
 
 ## CMake Options & Dependency Resolution
@@ -97,7 +99,9 @@ and `ctest` reports them as skipped, never passed.
 | `test_keymap` | Linux | — | Keymap compiled from text: keysyms, modifiers, compose |
 | `test_sway_window` | Linux with sway | Headless sway + virtual keyboard + second client | Configured size, decorations (server-side; client-side when floating), keyboard focus and keys through sway's keymap, clipboard and primary selection between clients, presentation feedback, activation tokens raising a window, unmap/map |
 | `test_sway_lock_idle` | Linux with sway | Headless sway | Idled after timeout and not while a visible surface inhibits; lock surface shown on output; second lock refused while one holds and accepted after unlock; dropping a locked lock does not reveal the desktop |
-| `browl_test_api` | Linux (when API enabled) | `HeadlessCompositor` | Bronze JavaScript bindings (`browl_api`) and GC stress testing |
+| `browl_test_api`, `browl_test_api_gc_stress` | Linux (when API enabled) | `HeadlessCompositor` | Bronze JavaScript bindings (`browl_api`) and GC stress/poison pass (`BRONZE_GC_STRESS=1;BRONZE_GC_POISON=1`) |
+
+`browl_drag_source` (`tests/tool_drag_source.cpp`) is also built on Linux when tests are enabled as a manual drag-and-drop test client (not registered with ctest).
 
 ### Fixtures & CI Environment
 
