@@ -17,7 +17,7 @@ alongside [brodisplays](https://github.com/wlejon/brodisplays) and
 - **Linux**: Native Wayland client using `libwayland-client`,
   `libwayland-cursor`, and `libxkbcommon`. Works against any Wayland compositor
   (queryable via `Display::has_*()`; wlroots compositors expose all 19 bound
-  protocols).
+  extension protocols (plus core Wayland)).
 - **Windows & macOS**: Compiles and links cleanly with zero Wayland
   dependencies; `Display::connect()` fails cleanly with
   `browl::unavailable_reason()`.
@@ -61,14 +61,14 @@ Requires CMake 3.24+ and a C++20 compiler. Linux needs `libwayland-dev`,
 `sway` for real-compositor tests; Windows and macOS need no extra libraries.
 
 ```bash
-# Linux
+# Linux / macOS
 cmake -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build-release
 ctest --test-dir build-release --output-on-failure
 ```
 
 ```powershell
-# Windows (MSVC) / macOS
+# Windows (MSVC)
 cmake -B build
 cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
