@@ -4,6 +4,8 @@
 #include "arg_reader.h"
 #include "browl/layer_surface.h"
 #include "browl/output.h"
+#include <algorithm>
+#include <cmath>
 
 namespace browl::api {
 
@@ -26,7 +28,10 @@ browl::Anchor parseAnchor(Value val) {
         ev::Persistent valP(val);
         ev::Persistent lenProp(ev::getProperty(valP.get(), "length"));
         if (ev::isNumber(lenProp.get())) {
-            uint32_t len = static_cast<uint32_t>(ev::toDouble(lenProp.get()));
+            double rawLen = ev::toDouble(lenProp.get());
+            if (!std::isfinite(rawLen) || rawLen <= 0.0) return a;
+            constexpr uint32_t kMaxAnchorItems = 64;
+            uint32_t len = static_cast<uint32_t>(std::min(rawLen, static_cast<double>(kMaxAnchorItems)));
             for (uint32_t i = 0; i < len; ++i) {
                 ev::Persistent elem(ev::getElement(valP.get(), i));
                 if (ev::isString(elem.get())) {

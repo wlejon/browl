@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <cstring>
+#include <limits>
 #include <thread>
 
 namespace browl {
@@ -76,6 +77,7 @@ void write_detached(int fd, std::shared_ptr<const SelectionContents> contents, s
 
 // Reads `fd` to EOF or until `timeout` passes; closes it.
 std::optional<std::vector<uint8_t>> read_pipe(int fd, std::chrono::milliseconds timeout) {
+    constexpr size_t kMaxSelectionBytes = 64u * 1024u * 1024u;
     const auto deadline = std::chrono::steady_clock::now() + timeout;
     std::vector<uint8_t> out;
     uint8_t buf[16384];
@@ -109,6 +111,10 @@ std::optional<std::vector<uint8_t>> read_pipe(int fd, std::chrono::milliseconds 
         if (n == 0) {
             close(fd);
             return out;
+        }
+        if (out.size() + static_cast<size_t>(n) > kMaxSelectionBytes) {
+            close(fd);
+            return std::nullopt;
         }
         out.insert(out.end(), buf, buf + n);
     }
@@ -270,8 +276,13 @@ void Seat::Impl::bind_data_devices() {
 
 void Seat::Impl::release_data_devices() {
     finish_drag_offer();
-    if (drag_source) {
-        end_drag_source(drag_source);
+    SelectionSource* active_drag = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        active_drag = drag_source;
+    }
+    if (active_drag) {
+        end_drag_source(active_drag);
     }
     for (Selection which : {Selection::Clipboard, Selection::Primary}) {
         SelectionSlot& s = slot(which);
@@ -292,8 +303,16 @@ void Seat::Impl::release_data_devices() {
             destroy_offer(which, o);
         }
     }
-    while (!sources.empty()) {
-        destroy_source(sources.back());
+    while (true) {
+        SelectionSource* src = nullptr;
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            if (sources.empty()) {
+                break;
+            }
+            src = sources.back();
+        }
+        destroy_source(src);
     }
     if (data_device) {
         if (wl_data_device_get_version(data_device) >= WL_DATA_DEVICE_RELEASE_SINCE_VERSION) {
@@ -325,7 +344,14 @@ void Seat::Impl::destroy_offer(Selection which, void* offer) {
 }
 
 void Seat::Impl::destroy_source(SelectionSource* source) {
-    sources.erase(std::remove(sources.begin(), sources.end(), source), sources.end());
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        auto it = std::find(sources.begin(), sources.end(), source);
+        if (it == sources.end()) {
+            return;
+        }
+        sources.erase(it);
+    }
     if (source->which == Selection::Primary) {
         zwp_primary_selection_source_v1_destroy(static_cast<zwp_primary_selection_source_v1*>(source->proxy));
     } else {
@@ -604,9 +630,9 @@ bool Seat::set_selection(Selection which, SelectionContents contents) {
         }
         src->proxy = p;
     }
-    impl_->sources.push_back(src);
     {
         std::lock_guard<std::mutex> lock(impl_->mutex);
+        impl_->sources.push_back(src);
         SelectionSlot& s = impl_->slot(which);
         // A previous source of ours is cancelled by the compositor, which
         // destroys it then.
@@ -747,7 +773,7 @@ bool Seat::start_drag(wl_surface* origin, SelectionContents contents, const Drag
     if (serial == 0) {
         return false;
     }
-    if (impl_->drag_source) {
+    if (dragging()) {
         cancel_drag();
     }
     auto& app = display_->app_globals();
@@ -766,7 +792,10 @@ bool Seat::start_drag(wl_surface* origin, SelectionContents contents, const Drag
         wl_data_source_set_actions(p, allowed ? allowed : dnd_action::Copy);
     }
     src->proxy = p;
-    impl_->sources.push_back(src);
+    {
+        std::lock_guard<std::mutex> lock(impl_->mutex);
+        impl_->sources.push_back(src);
+    }
 
     // The icon: an shm buffer on a surface of its own, given its role by
     // start_drag and its picture by the commit after it.
@@ -774,17 +803,21 @@ bool Seat::start_drag(wl_surface* origin, SelectionContents contents, const Drag
     std::shared_ptr<ShmPool> pool;
     std::shared_ptr<ShmBuffer> buffer;
     if (icon && icon->width > 0 && icon->height > 0 &&
-        icon->pixels.size() >= static_cast<size_t>(icon->width) * static_cast<size_t>(icon->height) * 4 &&
+        icon->width <= std::numeric_limits<int32_t>::max() / 4 &&
         display_->wl_compositor_ptr() && display_->has_shm()) {
         const int32_t stride = icon->width * 4;
-        const size_t bytes = static_cast<size_t>(stride) * static_cast<size_t>(icon->height);
-        pool = display_->create_shm_pool(bytes);
-        if (pool) {
-            buffer = pool->allocate_buffer(icon->width, icon->height, stride, WL_SHM_FORMAT_ARGB8888);
-        }
-        if (buffer) {
-            std::memcpy(buffer->data(), icon->pixels.data(), bytes);
-            icon_surface = wl_compositor_create_surface(display_->wl_compositor_ptr());
+        const uint64_t bytes64 = static_cast<uint64_t>(stride) * static_cast<uint64_t>(icon->height);
+        if (bytes64 <= icon->pixels.size() &&
+            bytes64 <= static_cast<uint64_t>(std::numeric_limits<size_t>::max())) {
+            const size_t bytes = static_cast<size_t>(bytes64);
+            pool = display_->create_shm_pool(bytes);
+            if (pool) {
+                buffer = pool->allocate_buffer(icon->width, icon->height, stride, WL_SHM_FORMAT_ARGB8888);
+            }
+            if (buffer) {
+                std::memcpy(buffer->data(), icon->pixels.data(), bytes);
+                icon_surface = wl_compositor_create_surface(display_->wl_compositor_ptr());
+            }
         }
     }
 

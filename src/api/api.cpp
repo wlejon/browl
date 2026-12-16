@@ -165,12 +165,12 @@ void installEventListenersOnto(Value wlObj) {
         ArgReader reader(args);
         if (reader.count() == 0) return ev::fromBool(false);
 
-        std::lock_guard lock(g_listeners_mu);
         if (reader.isObject(0)) {
             ev::Persistent objP(reader.get(0));
             double id = ArgReader::getPropDouble(objP.get(), "id", 0.0);
             if (id > 0) {
                 uint64_t targetId = static_cast<uint64_t>(id);
+                std::lock_guard lock(g_listeners_mu);
                 size_t removed = std::erase_if(g_listeners, [targetId](const auto& l) {
                     return l.id == targetId;
                 });
@@ -181,12 +181,15 @@ void installEventListenersOnto(Value wlObj) {
         if (reader.isString(0)) {
             std::string event = reader.getString(0);
             if (reader.isFunction(1)) {
-                Value fnVal = reader.get(1);
+                ev::Persistent fnP(reader.get(1));
+                std::lock_guard lock(g_listeners_mu);
+                Value fnVal = fnP.get();
                 size_t removed = std::erase_if(g_listeners, [&](const auto& l) {
                     return l.event_type == event && l.callback && l.callback->get() == fnVal;
                 });
                 return ev::fromBool(removed > 0);
             }
+            std::lock_guard lock(g_listeners_mu);
             size_t removed = std::erase_if(g_listeners, [&](const auto& l) {
                 return l.event_type == event;
             });

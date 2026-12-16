@@ -9,6 +9,7 @@
 #include "seat_impl.h"
 
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <wayland-client.h>
 #include <xkbcommon/xkbcommon-compose.h>
@@ -56,7 +57,13 @@ std::string printable(const char* utf8) {
 static void keyboard_handle_keymap(void* data, struct wl_keyboard* /*keyboard*/, uint32_t format,
                                    int32_t fd, uint32_t size) {
     auto* impl = impl_of(data);
-    if (format != WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1 || size == 0) {
+    constexpr uint32_t kMaxKeymapSize = 16u * 1024u * 1024u;
+    if (format != WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1 || size == 0 || size > kMaxKeymapSize) {
+        close(fd);
+        return;
+    }
+    struct stat st{};
+    if (fstat(fd, &st) != 0 || st.st_size < 0 || static_cast<uint64_t>(st.st_size) < size) {
         close(fd);
         return;
     }

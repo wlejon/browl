@@ -160,6 +160,10 @@ void installScreencopyOnto(Value wlObj) {
 
     // bro.wl.captureOutput(outputId?) -> Promise<{ width, height, stride, format, pixels }>
     wl.def("captureOutput", 1, [](Value, std::span<const Value> args) -> Value {
+        ArgReader r(args);
+        const bool hasOutputId = r.has(0) && r.isNumber(0);
+        const uint32_t outputId = hasOutputId ? r.getUint(0) : 0;
+
         ev::Persistent promiseP(ev::createPromise());
 
         auto d = activeDisplay();
@@ -174,10 +178,9 @@ void installScreencopyOnto(Value wlObj) {
             return promiseP.get();
         }
 
-        ArgReader r(args);
         std::shared_ptr<browl::Output> outObj;
-        if (r.has(0) && r.isNumber(0)) {
-            outObj = d->output_by_id(r.getUint(0));
+        if (hasOutputId) {
+            outObj = d->output_by_id(outputId);
         }
         if (!outObj) {
             outObj = d->default_output();
