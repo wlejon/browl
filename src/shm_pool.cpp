@@ -75,7 +75,7 @@ ShmBuffer::~ShmBuffer() {
 }
 
 void ShmBuffer::handle_release() {
-    busy_ = false;
+    busy_.store(false, std::memory_order_release);
 }
 
 ShmPool::ShmPool(wl_shm* shm, int fd, void* data, size_t size, wl_shm_pool* pool)
@@ -155,6 +155,9 @@ std::shared_ptr<ShmBuffer> ShmPool::create_buffer(size_t offset, int32_t width, 
     if (width <= 0 || height <= 0 || stride <= 0) {
         return nullptr;
     }
+    if (offset > static_cast<size_t>(INT32_MAX)) {
+        return nullptr;
+    }
     size_t req_bytes = static_cast<size_t>(stride) * static_cast<size_t>(height);
     if (offset > size_ || req_bytes > size_ - offset) {
         return nullptr;
@@ -180,17 +183,31 @@ std::shared_ptr<ShmBuffer> ShmPool::allocate_buffer(int32_t width, int32_t heigh
         return nullptr;
     }
     size_t req_bytes = static_cast<size_t>(stride) * static_cast<size_t>(height);
+    if (used_offset_ > static_cast<size_t>(INT32_MAX) - 15u) {
+        return nullptr;
+    }
     size_t aligned_offset = (used_offset_ + 15) & ~static_cast<size_t>(15);
+    if (req_bytes > static_cast<size_t>(INT32_MAX) - aligned_offset) {
+        return nullptr;
+    }
 
-    if (aligned_offset + req_bytes > size_) {
-        size_t needed = std::max(size_ * 2, aligned_offset + req_bytes);
+    const size_t required_size = aligned_offset + req_bytes;
+    if (required_size > size_) {
+        const size_t doubled = (size_ <= static_cast<size_t>(INT32_MAX) / 2)
+                                   ? (size_ * 2)
+                                   : static_cast<size_t>(INT32_MAX);
+        const size_t needed = std::max(doubled, required_size);
         if (!resize(needed)) {
             return nullptr;
         }
     }
 
-    used_offset_ = aligned_offset + req_bytes;
-    return create_buffer(aligned_offset, width, height, stride, format);
+    auto buf = create_buffer(aligned_offset, width, height, stride, format);
+    if (!buf) {
+        return nullptr;
+    }
+    used_offset_ = required_size;
+    return buf;
 }
 
 }  // namespace browl

@@ -50,6 +50,9 @@ std::shared_ptr<const Keymap> wrap(xkb_context* ctx, xkb_keymap* km) {
     impl->context = ctx;
     impl->keymap = km;
     impl->state = xkb_state_new(km);
+    if (!impl->state) {
+        return nullptr;
+    }
     impl->init_mods();
     return std::make_shared<const Keymap>(std::move(impl));
 }

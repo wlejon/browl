@@ -22,6 +22,7 @@
 #include "wlr-screencopy-unstable-v1-client-protocol.h"
 #include "xdg-shell-client-protocol.h"
 
+#include <poll.h>
 #include <wayland-client.h>
 
 #include <algorithm>
@@ -186,8 +187,9 @@ bool Display::init_registry(std::string* error) {
     // on bind (output modes, seat capabilities).
     if (roundtrip() < 0 || roundtrip() < 0) {
         if (error) {
-            *error = std::string("Wayland roundtrip failed: ") +
-                     std::strerror(wl_display_get_error(display_));
+            int err = wl_display_get_error(display_);
+            if (err == 0) err = errno ? errno : EPIPE;
+            *error = std::string("Wayland roundtrip failed: ") + std::strerror(err);
         }
         return false;
     }
@@ -211,7 +213,105 @@ int Display::flush() {
 }
 
 int Display::roundtrip() {
-    return wl_display_roundtrip(display_);
+    struct SyncState {
+        bool done = false;
+    } state;
+    static const wl_callback_listener kSyncListener = {
+        .done = [](void* data, wl_callback*, uint32_t) {
+            static_cast<SyncState*>(data)->done = true;
+        },
+    };
+
+    wl_callback* cb = wl_display_sync(display_);
+    if (!cb) {
+        return -1;
+    }
+    wl_callback_add_listener(cb, &kSyncListener, &state);
+
+    int total = 0;
+    int zero_progress_hup = 0;
+    const int wfd = wl_display_get_fd(display_);
+
+    while (!state.done) {
+        while (wl_display_prepare_read(display_) != 0) {
+            int n = wl_display_dispatch_pending(display_);
+            if (n < 0) {
+                wl_callback_destroy(cb);
+                return -1;
+            }
+            total += n;
+            if (state.done) {
+                wl_callback_destroy(cb);
+                return total;
+            }
+        }
+
+        while (wl_display_flush(display_) < 0) {
+            if (errno != EAGAIN) {
+                wl_display_cancel_read(display_);
+                wl_callback_destroy(cb);
+                return -1;
+            }
+            pollfd wpfd{wfd, POLLOUT, 0};
+            int pr = poll(&wpfd, 1, -1);
+            if (pr < 0 && errno != EINTR) {
+                wl_display_cancel_read(display_);
+                wl_callback_destroy(cb);
+                return -1;
+            }
+            if (pr > 0 && (wpfd.revents & (POLLERR | POLLHUP | POLLNVAL))) {
+                wl_display_cancel_read(display_);
+                wl_callback_destroy(cb);
+                errno = EPIPE;
+                return -1;
+            }
+        }
+
+        pollfd pfd{wfd, POLLIN, 0};
+        int pr = poll(&pfd, 1, -1);
+        if (pr < 0) {
+            if (errno == EINTR) {
+                wl_display_cancel_read(display_);
+                continue;
+            }
+            wl_display_cancel_read(display_);
+            wl_callback_destroy(cb);
+            return -1;
+        }
+        if (pfd.revents & (POLLERR | POLLNVAL)) {
+            wl_display_cancel_read(display_);
+            wl_callback_destroy(cb);
+            errno = EPIPE;
+            return -1;
+        }
+
+        if (wl_display_read_events(display_) < 0) {
+            wl_callback_destroy(cb);
+            return -1;
+        }
+        int n = wl_display_dispatch_pending(display_);
+        if (n < 0) {
+            wl_callback_destroy(cb);
+            return -1;
+        }
+        total += n;
+        // Guard against libwayland-client spinning forever on POLLHUP when the
+        // peer disconnected mid-message (leaving <8 trailing bytes buffered).
+        if (!state.done && (pfd.revents & POLLHUP)) {
+            if (n == 0) {
+                if (++zero_progress_hup >= 2) {
+                    wl_callback_destroy(cb);
+                    errno = EPIPE;
+                    return -1;
+                }
+            } else {
+                zero_progress_hup = 0;
+            }
+        }
+    }
+
+    wl_callback_destroy(cb);
+    return total;
 }
 
 bool Display::prepare_read() {

@@ -58,8 +58,8 @@ static void keyboard_handle_keymap(void* data, struct wl_keyboard* /*keyboard*/,
                                    int32_t fd, uint32_t size) {
     auto* impl = impl_of(data);
     constexpr uint32_t kMaxKeymapSize = 16u * 1024u * 1024u;
-    if (format != WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1 || size == 0 || size > kMaxKeymapSize) {
-        close(fd);
+    if (format != WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1 || size == 0 || size > kMaxKeymapSize || fd < 0) {
+        if (fd >= 0) close(fd);
         return;
     }
     struct stat st{};
@@ -131,8 +131,10 @@ static void keyboard_handle_enter(void* data, struct wl_keyboard* /*keyboard*/, 
     ev.seat = impl->seat_id();
     ev.surface_id = sid;
     ev.serial = serial;
-    const auto* k = static_cast<const uint32_t*>(keys->data);
-    ev.keys.assign(k, k + keys->size / sizeof(uint32_t));
+    if (keys && keys->data && keys->size >= sizeof(uint32_t)) {
+        const auto* k = static_cast<const uint32_t*>(keys->data);
+        ev.keys.assign(k, k + keys->size / sizeof(uint32_t));
+    }
     impl->display->events().push(std::move(ev));
 }
 
@@ -157,13 +159,13 @@ static void keyboard_handle_key(void* data, struct wl_keyboard* /*keyboard*/, ui
     impl->note_serial(serial);
     KeyEvent ev;
     ev.seat = impl->seat_id();
-    ev.surface_id = impl->keyboard_focus;
     ev.serial = serial;
     ev.time_ms = time;
     ev.key = key;
     ev.pressed = state == WL_KEYBOARD_KEY_STATE_PRESSED;
     {
         std::lock_guard<std::mutex> lock(impl->mutex);
+        ev.surface_id = impl->keyboard_focus;
         ev.modifiers = impl->modifiers;
     }
     if (impl->xkb) {

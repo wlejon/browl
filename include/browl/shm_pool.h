@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -33,8 +34,8 @@ public:
     int32_t stride() const { return stride_; }
     uint32_t format() const { return format_; }
 
-    bool is_busy() const { return busy_; }
-    void set_busy(bool busy) { busy_ = busy; }
+    bool is_busy() const { return busy_.load(std::memory_order_acquire); }
+    void set_busy(bool busy) { busy_.store(busy, std::memory_order_release); }
 
     // Internal release listener
     void handle_release();
@@ -49,7 +50,7 @@ private:
     int32_t height_ = 0;
     int32_t stride_ = 0;
     uint32_t format_ = 0;
-    bool busy_ = false;
+    std::atomic<bool> busy_{false};
 };
 
 class ShmPool : public std::enable_shared_from_this<ShmPool> {

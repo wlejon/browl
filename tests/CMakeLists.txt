@@ -73,7 +73,8 @@ target_link_libraries(headless_compositor PUBLIC browl::browl PkgConfig::WAYLAND
                                           PkgConfig::XKBCOMMON)
 
 foreach(_test test_display test_layer_surface test_popup test_foreign_toplevel test_session_lock
-              test_idle test_screencopy test_shm_pool test_window test_input test_selection)
+              test_idle test_screencopy test_shm_pool test_window test_input test_selection
+              test_hardening)
     browl_test(${_test} SOURCES ${_test}.cpp LIBS headless_compositor)
 endforeach()
 

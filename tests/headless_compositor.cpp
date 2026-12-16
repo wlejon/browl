@@ -190,6 +190,7 @@ HeadlessCompositor::HeadlessCompositor() {
 HeadlessCompositor::~HeadlessCompositor() {
     stop();
     if (display_) {
+        wl_display_destroy_clients(display_);
         wl_display_destroy(display_);
     }
 }
