@@ -384,10 +384,14 @@ void HeadlessCompositor::send_surface_leave() {
 
 void HeadlessCompositor::send_preferred_buffer_scale(int32_t scale) {
     std::lock_guard<std::mutex> lock(mutex_);
+#ifdef WL_SURFACE_PREFERRED_BUFFER_SCALE_SINCE_VERSION
     if (window_surface_ && wl_resource_get_version(window_surface_) >= 6) {
         wl_surface_send_preferred_buffer_scale(window_surface_, scale);
         wl_display_flush_clients(display_);
     }
+#else
+    (void)scale;  // wl_surface v6 is libwayland 1.22+
+#endif
 }
 
 void HeadlessCompositor::send_fractional_scale(uint32_t scale120) {

@@ -363,7 +363,8 @@ void bind_with(struct wl_client* client, void* data, uint32_t version, uint32_t 
 }  // namespace
 
 void HeadlessCompositor::init_input_globals() {
-    seat_global_ = wl_global_create(display_, &wl_seat_interface, 9, this, bind_seat);
+    seat_global_ = wl_global_create(display_, &wl_seat_interface, std::min(9, wl_seat_interface.version), this,
+                                    bind_seat);  // v9 needs libwayland-server 1.22+
     wl_global_create(display_, &wl_data_device_manager_interface, 3, this,
                      bind_with<&wl_data_device_manager_interface, &data_manager_impl>);
     wl_global_create(display_, &zwp_primary_selection_device_manager_v1_interface, 1, this,

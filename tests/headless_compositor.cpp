@@ -1,5 +1,6 @@
 #include "headless_compositor.h"
 
+#include <algorithm>
 #include <sys/socket.h>
 #include <unistd.h>
 #include <wayland-server-core.h>
@@ -196,7 +197,10 @@ HeadlessCompositor::~HeadlessCompositor() {
 }
 
 void HeadlessCompositor::init_globals() {
-    compositor_global_ = wl_global_create(display_, &wl_compositor_interface, 6, this, bind_compositor);
+    // v6 where the linked libwayland-server knows it (1.22+); 1.21 refuses a
+    // global above its own version (Debian 12).
+    compositor_global_ = wl_global_create(display_, &wl_compositor_interface,
+                                          std::min(6, wl_compositor_interface.version), this, bind_compositor);
     output_global_ = wl_global_create(display_, &wl_output_interface, 4, this, bind_output);
 
     init_input_globals();  // wl_seat and the data devices

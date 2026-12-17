@@ -152,6 +152,7 @@ static void surface_handle_leave(void* data, struct wl_surface* /*surface*/,
     }
 }
 
+#ifdef WL_SURFACE_PREFERRED_BUFFER_SCALE_SINCE_VERSION
 static void surface_handle_preferred_buffer_scale(void* data, struct wl_surface* /*surface*/,
                                                   int32_t factor) {
     auto* window = static_cast<Window*>(data);
@@ -162,12 +163,18 @@ static void surface_handle_preferred_buffer_scale(void* data, struct wl_surface*
 
 static void surface_handle_preferred_buffer_transform(void* /*data*/, struct wl_surface* /*surface*/,
                                                       uint32_t /*transform*/) {}
+#endif
 
+// wl_surface v6's events are in libwayland 1.22+ headers only (Debian 12 has
+// 1.21); Display binds wl_compositor no higher than the linked library knows,
+// so an older build never receives them.
 static const struct wl_surface_listener surface_listener = {
     .enter = surface_handle_enter,
     .leave = surface_handle_leave,
+#ifdef WL_SURFACE_PREFERRED_BUFFER_SCALE_SINCE_VERSION
     .preferred_buffer_scale = surface_handle_preferred_buffer_scale,
     .preferred_buffer_transform = surface_handle_preferred_buffer_transform,
+#endif
 };
 
 uint32_t state_bit(uint32_t xdg_state) {

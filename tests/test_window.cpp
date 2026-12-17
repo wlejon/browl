@@ -128,19 +128,27 @@ void test_window(bstest::FakeSession& s) {
     REQUIRE(outs != nullptr);
     CHECK(outs->outputs == std::vector<OutputId>{out->id()});
     CHECK(find_event<WindowScaleEvent>(events) == nullptr);
+    // wl_surface.preferred_buffer_scale is libwayland 1.22+; built against an
+    // older one, only the fractional scale is there to test.
+#ifdef WL_SURFACE_PREFERRED_BUFFER_SCALE_SINCE_VERSION
     s.server.send_preferred_buffer_scale(2);
     events = settle(d);
     const auto* scale = find_event<WindowScaleEvent>(events);
     REQUIRE(scale != nullptr);
     CHECK_EQ(scale->scale120, 240u);
+#else
+    const WindowScaleEvent* scale = nullptr;
+#endif
     s.server.send_fractional_scale(180);
     events = settle(d);
     scale = find_event<WindowScaleEvent>(events);
     REQUIRE(scale != nullptr);
     CHECK_EQ(scale->scale120, 180u);
+#ifdef WL_SURFACE_PREFERRED_BUFFER_SCALE_SINCE_VERSION
     s.server.send_preferred_buffer_scale(3);
     events = settle(d);
     CHECK(find_event<WindowScaleEvent>(events) == nullptr);
+#endif
     CHECK_EQ(window->snapshot().scale120, 180u);
     s.server.send_surface_leave();
     events = settle(d);

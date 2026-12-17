@@ -526,7 +526,10 @@ uint64_t Display::next_notification_id() {
 void Display::handle_global(uint32_t name, const char* interface, uint32_t version) {
     if (std::strcmp(interface, wl_compositor_interface.name) == 0) {
         // v6: wl_surface.preferred_buffer_scale (a window's integer scale).
-        uint32_t bind_ver = std::min(version, 6u);
+        // Never above what the linked libwayland knows: a compositor sends a
+        // bound version's events, and a listener built from older headers has
+        // no slot for them (libwayland 1.21 knows v5).
+        uint32_t bind_ver = std::min({version, 6u, uint32_t(wl_compositor_interface.version)});
         compositor_ = static_cast<wl_compositor*>(
             wl_registry_bind(registry_, name, &wl_compositor_interface, bind_ver));
     } else if (std::strcmp(interface, wl_subcompositor_interface.name) == 0) {
@@ -546,8 +549,9 @@ void Display::handle_global(uint32_t name, const char* interface, uint32_t versi
         outputs_.push_back(output);
         event_queue_.push(OutputAddedEvent{output->snapshot()});
     } else if (std::strcmp(interface, wl_seat_interface.name) == 0) {
-        // v8: axis_value120; v9: axis_relative_direction.
-        uint32_t bind_ver = std::min(version, 9u);
+        // v8: axis_value120; v9: axis_relative_direction. Capped by the linked
+        // libwayland's own version, as wl_compositor is (1.21 knows v8).
+        uint32_t bind_ver = std::min({version, 9u, uint32_t(wl_seat_interface.version)});
         auto* st = static_cast<wl_seat*>(
             wl_registry_bind(registry_, name, &wl_seat_interface, bind_ver));
         auto seat = std::make_shared<Seat>(name, st, this);

@@ -145,6 +145,7 @@ static void pointer_handle_axis_value120(void* data, struct wl_pointer* /*pointe
     }
 }
 
+#ifdef WL_POINTER_AXIS_RELATIVE_DIRECTION_SINCE_VERSION
 static void pointer_handle_axis_relative_direction(void* data, struct wl_pointer* /*pointer*/,
                                                    uint32_t axis, uint32_t direction) {
     auto& a = impl_of(data)->axis;
@@ -155,6 +156,7 @@ static void pointer_handle_axis_relative_direction(void* data, struct wl_pointer
         a.inverted_x = inverted;
     }
 }
+#endif
 
 // Filled member by member: newer libwayland headers add events past the
 // version browl binds (wl_pointer.warp), which stay null and are never sent.
@@ -170,7 +172,9 @@ static const struct wl_pointer_listener pointer_listener = [] {
     l.axis_stop = pointer_handle_axis_stop;
     l.axis_discrete = pointer_handle_axis_discrete;
     l.axis_value120 = pointer_handle_axis_value120;
+#ifdef WL_POINTER_AXIS_RELATIVE_DIRECTION_SINCE_VERSION  // wl_pointer v9: libwayland 1.22+ headers
     l.axis_relative_direction = pointer_handle_axis_relative_direction;
+#endif
     return l;
 }();
 
