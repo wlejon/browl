@@ -87,9 +87,7 @@ binding on Linux).
 
 ## Documentation
 
-- [Wayland Protocols, Architecture & Tests](docs/protocols.md) — full protocol
-  version table, header reference, session-lock semantics, `HeadlessCompositor`
-  and headless `sway` test fixtures, and CI matrix.
+- [Wayland Protocols, Architecture & Tests](docs/protocols.md): protocol version table, header reference, session-lock semantics, `HeadlessCompositor` and headless `sway` test fixtures, and CI matrix.
 
 ## License
 

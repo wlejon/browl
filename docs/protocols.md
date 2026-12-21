@@ -1,9 +1,5 @@
 # browl Wayland Protocols, Architecture & Tests
 
-This document lists every Wayland protocol `browl` binds, its header layout,
-platform stub behaviour, session-lock semantics, CMake options, and test
-fixtures.
-
 ## Architecture & Platform Semantics
 
 `browl` wraps client-side Wayland objects in RAII handles and delivers
@@ -43,12 +39,14 @@ the `ext-session-lock-v1` protocol contract for crashed lockers.
 | Text input | `zwp_text_input_manager_v3` | v1 |
 | Cursor shape | `wp_cursor_shape_manager_v1` | v1 |
 | Pointer constraints, relative pointer | `zwp_pointer_constraints_v1`, `zwp_relative_pointer_manager_v1` | v1, v1 |
-| Foreign toplevel management | `zwlr_foreign_toplevel_manager_v1` | v3 |
+| Foreign toplevel management | `zwlr_foreign_toplevel_manager_v1` | v3 (bound lazily on first `foreign_toplevel_manager()` call) |
 | Session lock | `ext_session_lock_manager_v1` | v1 |
 | Screencopy | `zwlr_screencopy_manager_v1` | v3 (shm buffers) |
 | Idle inhibit | `zwp_idle_inhibit_manager_v1` | v1 |
 | Idle notify | `ext_idle_notifier_v1` | v1 |
-| Core | `wl_compositor`, `wl_shm`, `wl_output`, `wl_seat` | v6, v1, v4, v9 |
+| Core | `wl_compositor`, `wl_subcompositor`, `wl_shm`, `wl_output`, `wl_seat` | v6, v1, v1, v4, v9 |
+
+`protocols/` vendors 20 XML specs: the 19 extension protocols above plus `tablet-v2.xml` (referenced by `cursor-shape-v1.xml`). `wl_compositor` and `wl_seat` bind up to the lesser of the compositor's advertised version, the target version above, and the linked `libwayland` interface version.
 
 ## Header Reference
 
@@ -91,12 +89,13 @@ and `ctest` reports them as skipped, never passed.
 
 | Test | Platform | Target / Environment | Oracle |
 | :--- | :--- | :--- | :--- |
-| `test_event_queue` | Everywhere | — | Ordering, timed waits, wake hook, four producers against a draining consumer |
-| `test_unavailable` | Windows, macOS | — | `connect()` fails with `unavailable_reason()` |
+| `test_event_queue` | Everywhere | None | Ordering, timed waits, wake hook, four producers against a draining consumer |
+| `test_unavailable` | Windows, macOS | None | `connect()` fails with `unavailable_reason()` |
 | `test_display`, `test_layer_surface`, `test_popup`, `test_foreign_toplevel`, `test_session_lock`, `test_idle`, `test_screencopy`, `test_shm_pool`, `test_window`, `test_input`, `test_selection` | Linux | `HeadlessCompositor` (test double) | Wire marshalling and conversion of scripted events into snapshots and queue entries; for `test_shm_pool`, the pool's own memory |
+| `test_hardening` | Linux | `HeadlessCompositor` + raw Unix socketpair | Malformed wire bytes (EOF, truncated headers, bogus IDs/opcodes) and API edge-case hardening |
 | `test_sway_shell` | Linux with sway | Headless sway | Sizes sway configures (output size; space left by an exclusive zone), popup placement and slide-back, and composited pixels read back with screencopy (whole output and region) |
 | `test_sway_toplevel` | Linux with sway | Headless sway + second client | Window as sway reports it (title, app id, output, activation, retitle); fullscreen and close requested through `browl` arriving at the window |
-| `test_keymap` | Linux | — | Keymap compiled from text: keysyms, modifiers, compose |
+| `test_keymap` | Linux | None | Keymap compiled from text: keysyms, modifiers, compose |
 | `test_sway_window` | Linux with sway | Headless sway + virtual keyboard + second client | Configured size, decorations (server-side; client-side when floating), keyboard focus and keys through sway's keymap, clipboard and primary selection between clients, presentation feedback, activation tokens raising a window, unmap/map |
 | `test_sway_lock_idle` | Linux with sway | Headless sway | Idled after timeout and not while a visible surface inhibits; lock surface shown on output; second lock refused while one holds and accepted after unlock; dropping a locked lock does not reveal the desktop |
 | `browl_test_api`, `browl_test_api_gc_stress` | Linux (when API enabled) | `HeadlessCompositor` | Bronze JavaScript bindings (`browl_api`) and GC stress/poison pass (`BRONZE_GC_STRESS=1;BRONZE_GC_POISON=1`) |
