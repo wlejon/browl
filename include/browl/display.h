@@ -38,6 +38,7 @@ class IdleInhibitor;
 class IdleNotification;
 class ScreenCopyManager;
 class ShmPool;
+class Subsurface;
 
 /// Why Wayland cannot be used on this platform: empty on Linux, the reason
 /// elsewhere (where Display::connect() always fails with it).
@@ -110,6 +111,10 @@ public:
     /// xdg_wm_base. The first configure arrives as a WindowConfigureEvent
     /// after the initial commit, which this makes.
     std::unique_ptr<Window> create_window(const WindowConfig& config);
+
+    /// A surface that moves with `parent` (subsurface.h), which must outlive
+    /// it. Null without wl_subcompositor.
+    std::unique_ptr<Subsurface> create_subsurface(Window& parent);
 
     /// The browl surface id of a wl_surface this Display created (windows,
     /// layer surfaces, popups, lock surfaces); kNoSurface for any other.

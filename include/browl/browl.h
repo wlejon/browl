@@ -14,5 +14,6 @@
 #include "browl/seat.h"
 #include "browl/session_lock.h"
 #include "browl/shm_pool.h"
+#include "browl/subsurface.h"
 #include "browl/types.h"
 #include "browl/window.h"

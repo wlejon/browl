@@ -60,6 +60,7 @@ the `ext-session-lock-v1` protocol contract for crashed lockers.
 | `screencopy.h` | `ScreenCopyManager`, `ScreenCopyFrame`: output or region capture into shm, flags, damage, timestamps |
 | `idle_inhibit.h`, `idle_notify.h` | `IdleInhibitor`, `IdleNotification` (idled / resumed) |
 | `shm_pool.h` | `ShmPool`, `ShmBuffer`: memfd-backed `wl_shm` pools that grow without invalidating existing buffers |
+| `subsurface.h` | `Subsurface`: a surface that moves with a window (`wl_subsurface`), with input of its own: a client-drawn title bar |
 | `window.h` | `Window`: xdg toplevel with title, app id, size limits, decorations, maximize/fullscreen, icon, scale (fractional or integer), viewport, map/unmap, configure acks |
 | `keymap.h` | `Keymap`: the seat's xkb keymap, thread-safe keysym and modifier queries |
 | `output.h`, `seat.h` | `Output`, `Seat`: compositor snapshots; seat input (pointer, keyboard, touch, text input), cursors, selections, drag and drop |

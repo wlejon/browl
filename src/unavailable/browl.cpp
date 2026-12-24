@@ -90,6 +90,7 @@ bool Display::has_toplevel_icon() const { return false; }
 bool Display::has_xdg_output() const { return false; }
 void Display::enable_input() { input_enabled_ = true; }
 std::unique_ptr<Window> Display::create_window(const WindowConfig&) { return nullptr; }
+std::unique_ptr<Subsurface> Display::create_subsurface(Window&) { return nullptr; }
 SurfaceId Display::surface_id_of(wl_surface*) const { return kNoSurface; }
 RequestId Display::request_activation_token(const std::string&, wl_surface*, Seat*, uint32_t) { return 0; }
 bool Display::activate(const std::string&, wl_surface*) { return false; }
@@ -400,6 +401,21 @@ void SessionLockSurface::handle_configure(uint32_t, uint32_t, uint32_t) {}
 IdleInhibitor::IdleInhibitor(zwp_idle_inhibitor_v1* inhibitor, Display* display)
     : inhibitor_(inhibitor), display_(display) {}
 IdleInhibitor::~IdleInhibitor() = default;
+
+Subsurface::Subsurface(SurfaceId id, wl_surface* surface, wl_subsurface* subsurface, wl_surface* parent,
+                       wp_viewport* viewport, Display* display)
+    : id_(id), surface_(surface), subsurface_(subsurface), parent_(parent), viewport_(viewport),
+      display_(display) {}
+Subsurface::~Subsurface() = default;
+void Subsurface::set_position(int32_t, int32_t) {}
+void Subsurface::place_below_parent() {}
+void Subsurface::set_synchronized(bool) {}
+bool Subsurface::set_logical_size(int32_t, int32_t) { return false; }
+void Subsurface::set_buffer_scale(int32_t) {}
+void Subsurface::set_input_region(const std::vector<Rect>&) {}
+void Subsurface::attach_buffer(wl_buffer*) {}
+void Subsurface::damage_all() {}
+void Subsurface::commit() {}
 
 IdleNotification::IdleNotification(uint64_t id, ext_idle_notification_v1* notification, Display* display)
     : id_(id), notification_(notification), display_(display) {}

@@ -200,6 +200,40 @@ void run() {
         return seat_b->keyboard_focus() == b.window->id() &&
                !seat_b->selection_mime_types(Selection::Clipboard).empty();
     }, 3000, [&] { da.roundtrip(); }));
+
+    // A subsurface of B, half above its top edge: shown by B's next commit,
+    // above B's own content; repainted alone once desynchronized.
+    {
+        auto count = [&](uint32_t argb) {
+            const swaytest::Capture shot = swaytest::capture(db, *db.default_output());
+            CHECK_EQ(shot.error, std::string());
+            return std::count(shot.pixels.begin(), shot.pixels.end(), argb);
+        };
+        auto sub = db.create_subsurface(*b.window);
+        REQUIRE(sub != nullptr);
+        CHECK(sub->id() != kNoSurface && sub->id() != b.window->id());
+        CHECK_EQ(db.surface_id_of(sub->wl_surface_ptr()), sub->id());
+        auto pool = db.create_shm_pool(4 * 4 * 4 * 2);
+        auto red = swaytest::solid_buffer(*pool, 4, 4, 0xffff0000);
+        auto green = swaytest::solid_buffer(*pool, 4, 4, 0xff00ff00);
+        sub->set_position(20, -10);
+        CHECK(sub->set_logical_size(40, 20));
+        sub->attach_buffer(red->wl_buffer_ptr());
+        sub->damage_all();
+        sub->commit();
+        db.roundtrip();
+        CHECK_EQ(count(0xffff0000), 0);
+        CHECK(swaytest::commit_and_wait_frame(db, b.window->wl_surface_ptr()));
+        CHECK_EQ(count(0xffff0000), 40 * 20);
+        sub->set_synchronized(false);
+        sub->attach_buffer(green->wl_buffer_ptr());
+        sub->damage_all();
+        CHECK(swaytest::commit_and_wait_frame(db, sub->wl_surface_ptr()));
+        CHECK_EQ(count(0xff00ff00), 40 * 20);
+        sub->place_below_parent();
+        CHECK(swaytest::commit_and_wait_frame(db, b.window->wl_surface_ptr()));
+        CHECK_EQ(count(0xff00ff00), 40 * 10);
+    }
     const auto mimes = seat_b->selection_mime_types(Selection::Clipboard);
     CHECK(std::find(mimes.begin(), mimes.end(), kText) != mimes.end());
     CHECK(!seat_b->owns_selection(Selection::Clipboard));

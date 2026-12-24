@@ -148,6 +148,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         src/output.cpp
         src/seat.cpp
         src/shm_pool.cpp
+        src/subsurface.cpp
         src/layer_surface.cpp
         src/popup.cpp
         src/foreign_toplevel.cpp
